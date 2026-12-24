@@ -1,0 +1,54 @@
+name: Bot Quant Forex (Ciclo 5 min)
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      CAPITAL_API_KEY: ${{ secrets.CAPITAL_API_KEY }}
+      CAPITAL_IDENTIFIER: ${{ secrets.CAPITAL_IDENTIFIER }}
+      CAPITAL_PASSWORD: ${{ secrets.CAPITAL_PASSWORD }}
+      CAPITAL_ENV: ${{ secrets.CAPITAL_ENV || 'demo' }}
+      TRADING_MODE: ${{ secrets.TRADING_MODE || 'DRY_RUN' }}
+      ACCOUNT_EQUITY_USD: ${{ secrets.ACCOUNT_EQUITY_USD || '1000' }}
+      RISK_PER_TRADE_PCT: ${{ secrets.RISK_PER_TRADE_PCT || '0.5' }}
+      MAX_OPEN_POSITIONS: ${{ secrets.MAX_OPEN_POSITIONS || '1' }}
+      DAILY_LOSS_LIMIT_PCT: ${{ secrets.DAILY_LOSS_LIMIT_PCT || '2.0' }}
+      MAX_DRAWDOWN_PCT: ${{ secrets.MAX_DRAWDOWN_PCT || '8.0' }}
+      MAX_CONSECUTIVE_LOSSES: ${{ secrets.MAX_CONSECUTIVE_LOSSES || '3' }}
+      MAX_SPREAD_PIPS: ${{ secrets.MAX_SPREAD_PIPS || '2.5' }}
+      MIN_RR_RATIO: ${{ secrets.MIN_RR_RATIO || '2.0' }}
+      REQUIRE_ENTRY_CONFIRMATION: ${{ secrets.REQUIRE_ENTRY_CONFIRMATION || 'true' }}
+      REQUIRE_POSITIVE_BACKTEST: ${{ secrets.REQUIRE_POSITIVE_BACKTEST || 'true' }}
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Verificar configuração do Supabase
+        id: check_db
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "DATABASE_URL não configurada nos Secrets do repositório. Configure o Supabase antes de ativar o bot 24/7."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Instalar dependências
+        if: steps.check_db.outputs.configured == 'true'
+        run: pip install -r requirements.txt
+
+      - name: Executar 1 ciclo do bot
+        if: steps.check_db.outputs.configured == 'true'
+        run: python bot.py --once
